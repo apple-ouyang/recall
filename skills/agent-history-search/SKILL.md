@@ -1,10 +1,10 @@
 ---
 name: agent-history-search
 description: >
-  Search this machine's past AI chat sessions by keyword, or find which session
-  produced a commit. Use when the user says "search my chat history", "what did
-  I say about…", "did we already…", "find the old conversation", or "which
-  window made this commit".
+  搜索本机历史 AI 聊天记录，或定位某个提交出自哪个窗口。用户说“搜聊天历史”“查一下聊天记录”
+  “我之前说过什么”“找旧对话”“之前那个窗口”“哪个窗口做的/提交的”，或
+  "search my chat history", "what did I say about…", "did we already…",
+  "find the old conversation", "which window made this commit" 时使用。
 ---
 
 # agent-history-search

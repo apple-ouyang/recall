@@ -102,14 +102,16 @@ fi
 mkdir -p "${out_dir}"
 chmod 700 "${out_dir}"
 
-# size + mtime for every path in one stat call (BSD then GNU), one line each,
-# in the same order as the arguments. A per-file stat would spawn thousands of
-# processes on a machine with a long DSH history.
+# size + mtime for every path in chunked stat calls (BSD then GNU), one line each,
+# in the same order as the arguments. Chunking via xargs -0 avoids ARG_MAX
+# ("Argument list too long") on machines with thousands of DSH sessions while
+# still avoiding per-file process spawning.
 stat_dims() {
+  (( $# > 0 )) || return 0
   if stat -f %z /dev/null >/dev/null 2>&1; then
-    stat -f '%z %m' "$@"
+    printf '%s\0' "$@" | xargs -0 stat -f '%z %m'
   else
-    stat -c '%s %Y' "$@"
+    printf '%s\0' "$@" | xargs -0 stat -c '%s %Y'
   fi
 }
 
