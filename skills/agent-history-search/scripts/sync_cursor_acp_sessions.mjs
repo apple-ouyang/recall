@@ -245,5 +245,5 @@ function main() {
   console.log(`cursor-acp sessions: ${sessions} dirs visited, ${events} events written`);
 }
 
-const isMain = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href;
 if (isMain) main();

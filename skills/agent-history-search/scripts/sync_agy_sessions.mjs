@@ -220,7 +220,7 @@ function main() {
       try {
         events += exportDb(path.join(CLI_DIR, name), summaries, state);
         files += 1;
-        saveState(state);
+        if (files % 100 === 0) saveState(state);
       } catch (err) {
         console.error(`agy db skipped ${name}: ${err.message}`);
       }
@@ -232,7 +232,7 @@ function main() {
       try {
         events += exportPb(path.join(PB_DIR, name), summaries, state);
         files += 1;
-        saveState(state);
+        if (files % 100 === 0) saveState(state);
       } catch (err) {
         console.error(`agy pb skipped ${name}: ${err.message}`);
       }
@@ -248,5 +248,5 @@ function saveState(state) {
   fs.renameSync(tmp, STATE_PATH);
 }
 
-const isMain = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href;
 if (isMain) main();
