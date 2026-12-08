@@ -1,50 +1,40 @@
 ---
 name: agent-history-search
-description: >
-  搜索本机历史 AI 聊天记录，或定位某个提交出自哪个窗口。用户说“搜聊天历史”“查一下聊天记录”
-  “我之前说过什么”“找旧对话”“之前那个窗口”“哪个窗口做的/提交的”，或
-  "search my chat history", "what did I say about…", "did we already…",
-  "find the old conversation", "which window made this commit" 时使用。
+description: >-
+  搜索本机所有 AI 宿主的历史聊天记录，或定位某个提交/改动出自哪个窗口。用户说「搜聊天历史」「查下历史」「看下历史记录」「根据我历史的话」「我记得之前…」「我之前说过什么」「以前交代过」「找旧对话」「之前那个窗口」「另外一个窗口」「别的窗口」「哪个窗口做的/提交的」时使用。不用于查微信聊天记录或只看 git commit 历史。
 ---
 
 # agent-history-search
 
-Search entry point over `recall`: it reads each agent's own session store,
-read-only, and keeps a disposable index. Covers Claude Code, Codex, Cursor, pi,
-Droid, Grok, Kimi, Oh My Pi, DSH, mimocode, OpenCode, Devin, Antigravity, and
-Cursor ACP.
+Search entry point over `recall-fast` (zero-resident-RAM Rust Tantivy engine indexing pure Q&A text across historical backup shards and live `<7d` agent logs; falls back to legacy `recall` only if `recall-fast` is unavailable). Covers Claude Code, Codex, Cursor CLI, pi, Droid, Grok, Kimi, Oh My Pi, DSH, mimocode, OpenCode, Devin, Antigravity (including Orca-hosted `agy-sessions`), and Cursor ACP.
 
 ## Before searching
 
-One command prepares everything: plugins, the export-backed sources, and the
-index. Then search.
+One command refreshes the incremental index (~0.3–1s warm). Then search with `recall-fast`:
 
 ```bash
 SKILL_DIR="${SKILL_DIR:-$HOME/.agents/skills/agent-history-search}"
 bash "$SKILL_DIR/scripts/refresh.sh"
-recall "keyword" --json --limit 20
+recall-fast "keyword" --json --limit 20
 ```
 
 | Command | Cost | Use when |
 |---|---|---|
-| `refresh.sh` | ~5s warm | first search in a session |
+| `refresh.sh` | ~0.5–1s warm | first search in a session |
 | `refresh.sh --quick` | ~0s | the next search in the same session |
-| `refresh.sh --full` | slow (minutes) | after upgrading recall, or when old sessions seem to be missing |
+| `refresh.sh --full` | ~2 min | after schema/parser changes, or when old sessions seem to be missing |
 
-Every step inside it is incremental: the exporters keep a per-source manifest
-and only decode sessions that grew, and `recall index` only rereads what
-changed. Skipping prep with `--quick` is safe but can miss sessions from a
-window that is still running elsewhere.
+Every step inside it is incremental: `recall-fast index` reads native logs (`codex`, `codex-archived`, `grok`, `dsh`, `pi`, `claude`, `cursor-agent`, `agy` + Orca AGY) and `~/.local/share/chat-history-text-backup/shards/` directly in Rust, while running only the 4 lightweight SQLite exporters (`mimo`, `opencode`, `devin`, `cursor-acp`).
 
 Never build an index by hand, and never rebuild the source logs.
 
 Filters:
 
 ```bash
-recall "keyword" --tag source:grok          # one tool only
-recall "keyword" --repo ~/code/project      # one project only
-recall "keyword" --since 7d                 # recent only
-recall show <session-id> --range <start>:<end>   # re-read a narrow slice
+recall-fast "keyword" --tag source:grok          # one tool only
+recall-fast "keyword" --repo ~/code/project      # one project only
+recall-fast "keyword" --since 7d                 # recent only
+recall-fast show <session-id> --range <start>:<end>   # re-read a narrow slice
 ```
 
 ## Sources
@@ -95,7 +85,7 @@ Widen in this order and stop as soon as the evidence answers the question:
    words, try synonyms, or add variants.
 2. When the JSON snippet already answers, use it. Do not re-read the session.
 3. For context, use the hit's `msg_idx` with
-   `recall show <session-id> --range <start>:<end>` for 3–5 messages around it.
+   `recall-fast show <session-id> --range <start>:<end>` for 3–5 messages around it.
 4. Widen the range only when that still is not enough; read a whole session
    only when `msg_idx` cannot be located.
 
@@ -147,7 +137,7 @@ the hit.
 question.
 
 ```bash
-recall "<commit-hash-or-subject>" --json --limit 20
+recall-fast "<commit-hash-or-subject>" --json --limit 20
 ```
 
 Trust hits that look like real `git commit` or commit-helper output. A chat that

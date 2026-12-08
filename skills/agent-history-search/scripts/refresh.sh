@@ -52,6 +52,24 @@ run_step() {
   fi
 }
 
+# Prefer recall-fast (Rust Tantivy pure-Q&A engine, zero resident RAM) when installed.
+# recall-fast reads codex/grok/dsh/pi/claude/cursor-agent/agy (+ Orca AGY) and backup shards natively,
+# so it only needs the 4 lightweight SQLite exporters (mimo/opencode/devin/cursor-acp) and never recreates ~/.recall/dsh.
+if command -v recall-fast >/dev/null 2>&1 && [[ "${RECALL_USE_LEGACY:-0}" != "1" ]]; then
+  for exp in sync_mimo_sessions.mjs sync_opencode_sessions.mjs sync_devin_sessions.mjs sync_cursor_acp_sessions.mjs; do
+    if [[ -f "${skill_root}/scripts/${exp}" ]]; then
+      run_step "${exp}" node "${skill_root}/scripts/${exp}"
+    fi
+  done
+  if [[ "${mode}" == "full" ]]; then
+    run_step "recall-fast index (full)" recall-fast index --full
+  else
+    run_step "recall-fast index" recall-fast index
+  fi
+  echo "ready: index refreshed (recall-fast)"
+  exit 0
+fi
+
 # Note: an empty array must not be expanded as "${arr[@]:-}" — that passes one
 # empty argument, and install_plugins.sh rejects it as an unknown flag.
 if (( quiet )); then
